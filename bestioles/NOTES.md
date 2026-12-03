@@ -171,5 +171,4 @@ Ce qui n'a pas marché pour moi, et ce que j'ai fait :
 5. **`debug.txt` doit être ignoré avant tout commit.** Sans la ligne dans `.gitignore`, le rapport de 681 lignes partirait dans Git. J'ai ajouté la ligne avant tout commit.
 6. **Version de Spring Boot.** L'énoncé demande 4.1.2, mon projet est en 4.1.3. Je garde 4.1.3 (voir l'en-tête).
 
-
-
+-- Notes repris et corrigé par copilot pour une meilleure relecture ;-)
