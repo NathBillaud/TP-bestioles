@@ -38,7 +38,7 @@ public class Species {
 
 	@Override
 	public String toString() {
-		return "Species{id=" + id + ", commonName=" + commonName + "}";
+		return "Species[" + id + ", " + commonName + "]";
 	}
 
 }

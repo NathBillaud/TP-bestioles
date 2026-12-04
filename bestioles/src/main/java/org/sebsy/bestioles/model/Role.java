@@ -31,7 +31,7 @@ public class Role {
 
 	@Override
 	public String toString() {
-		return "Role{id=" + id + ", label=" + label + "}";
+		return "Role[" + id + ", " + label + "]";
 	}
 
 }

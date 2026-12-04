@@ -76,7 +76,7 @@ public class Person {
 
 	@Override
 	public String toString() {
-		return "Person{id=" + id + ", login=" + login + "}";
+		return "Person[" + id + ", " + firstname + " " + lastname + "]";
 	}
 
 }

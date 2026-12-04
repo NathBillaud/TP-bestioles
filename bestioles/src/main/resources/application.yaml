@@ -7,6 +7,11 @@ spring:
     open-in-view: false
     show-sql: true
 
+logging:
+  level:
+    org.sebsy.bestioles: DEBUG
+    org.hibernate.SQL: DEBUG
+
 bestioles:
   refuge:
     nom: Refuge des Bestioles
