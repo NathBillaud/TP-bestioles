@@ -381,3 +381,58 @@ l'argument de ligne de commande.
 
 `git grep -n datasource` ne trouve pas de configuration de base de données ; son seul résultat
 est une mention historique dans ces notes. Une recherche limitée à `src` ne doit rien retourner.
+
+## TP 06 — Projections & pagination
+
+### Socle
+
+#### Prédictions (écrites avant le lancement)
+
+Je pense que `Page` émet un `COUNT` seulement quand il est nécessaire : Spring Data ne le lance pas
+si l'offset est 0 et que le contenu tient dans une seule page. Pour `Slice`, je pense qu'il n'y a
+jamais de `COUNT` : la requête ramène une ligne de plus que la taille de page, pour savoir s'il y a
+une page suivante.
+
+| # | Appel | Requêtes prédites | Résultat prédit |
+| - | ----- | ----------------- | --------------- |
+| 1 | `findByAgeLessThan(40)`, page 0, 2 par page, tri `firstname` | 2 (contenu + `COUNT`, car 2 lignes = taille de page) | `[Karim, Lea]`, 2 pages, 3 au total |
+| 2 | `findByAgeLessThan(60)`, page 0, 10 par page | 1 (pas de `COUNT`, 4 < 10) | `[Henri, Karim, Lea, Sofia]`, 1 page, 4 au total |
+| 3 | `findAll(page 1, 2 par page, tri `name`)` | 2 (offset 2, donc `COUNT`) | `[Nala, Oscar]`, 4 pages, 7 au total |
+| 4 | `findBySpeciesCommonName("Chat")`, page 0, 2 par page (`Slice`) | 1 (taille + 1 = 3 lignes, pas de `COUNT`) | `[Mia, Nala]`, `hasNext` = true |
+
+Je prévois donc 6 lignes `Hibernate:` au total : 2, 1, 2, 1.
+
+Résultats relevés :
+
+| # | Requêtes relevées | Résultat relevé |
+| - | ----------------- | --------------- |
+| 1 | 2 (contenu + `COUNT`) | `[Karim Benali, Lea Martin]`, 2 pages, 3 au total |
+| 2 | 1 (pas de `COUNT`) | `[Henri Lamarque, Karim Benali, Lea Martin, Sofia Rossi]`, 1 page, 4 au total |
+| 3 | 2 (contenu + `COUNT`) | `[Nala, Oscar]`, 4 pages, 7 au total |
+| 4 | 1 (taille + 1 lignes, pas de `COUNT`) | `[Mia, Nala]`, `hasNext` = true |
+
+Les 4 appels donnent les requêtes prédites : 6 lignes `Hibernate:` au total (2, 1, 2, 1). Les résultats
+sont aussi ceux prédits.
+
+Les `Hibernate:` sont affichés une fois par requête dans la console ; les lignes `DEBUG` de
+`org.hibernate.SQL` les dupliquent, je ne les compte pas.
+
+Dans la sortie PowerShell, `é` et `·` s'affichent mal : c'est l'encodage de la console Windows. Les
+sources et `NOTES.md` sont en UTF-8, le code n'est pas en cause.
+
+#### Étape 5 — Valeurs liées au `LIMIT`
+
+Relancé avec `--logging.level.org.hibernate.orm.jdbc.bind=TRACE` :
+
+| # | Requête | Valeurs liées |
+| - | ------- | ------------- |
+| 1 | contenu | `age < 40`, `limit 2` |
+| 1 | `COUNT` | `age < 40` (pas de `limit`) |
+| 2 | contenu | `age < 60`, `limit 10` |
+| 3 | contenu | `limit ?,?` : offset 2, taille 2 |
+| 3 | `COUNT` | aucune valeur liée |
+| 4 | contenu | `common_name = 'Chat'`, `limit 3` |
+
+Le `Page` lie la taille de page (2 ou 10), et l'offset quand il y en a un (2 à l'étape 3, qui est
+écrit `limit ?,?` : offset puis taille en MariaDB). Le `Slice` lie 3 : taille (2) + 1. C'est cette
+ligne en trop qui permet de savoir s'il existe une page suivante, sans `COUNT`.

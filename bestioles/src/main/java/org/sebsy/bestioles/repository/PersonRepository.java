@@ -4,6 +4,8 @@ import java.util.List;
 
 import org.sebsy.bestioles.model.Animal;
 import org.sebsy.bestioles.model.Person;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -13,6 +15,8 @@ public interface PersonRepository extends JpaRepository<Person, Integer> {
 	List<Person> findByLastnameOrFirstname(String lastname, String firstname);
 
 	List<Person> findByAgeGreaterThanEqual(int age);
+
+	Page<Person> findByAgeLessThan(int age, Pageable pageable);
 
 	List<Person> findByActiveTrue();
 
