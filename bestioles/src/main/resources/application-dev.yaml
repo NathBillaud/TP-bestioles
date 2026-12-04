@@ -1,0 +1,14 @@
+logging:
+  level:
+    org.sebsy: DEBUG
+
+bestioles:
+  refuge:
+    nom: Refuge (dev)
+    capacite-max: 5
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,beans

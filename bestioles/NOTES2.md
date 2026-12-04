@@ -154,7 +154,40 @@ Le commit reste à faire.
 Plus tard, je pourrai tester le service sans Spring, explorer d'autres solutions au conflit et
 créer puis résoudre une dépendance circulaire.
 
+## Étape 14 — Dépendance circulaire
+
+**Prédiction :** je pense que l'application ne démarrera pas. `Chenil` demande un `Soigneur` dans
+son constructeur, tandis que `Soigneur` demande un `Chenil` dans le sien ; Spring ne peut donc pas
+construire le premier bean sans construire l'autre.
+
+Résultat obtenu :
+
+```text
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+The dependencies of some of the beans in the application context form a cycle:
+
+┌─────┐
+|  chenil defined in file [D:\workspace\TP JAVA\bestioles\target\classes\org\sebsy\bestioles\cycle\Chenil.class]
+↑     ↓
+|  soigneur defined in file [D:\workspace\TP JAVA\bestioles\target\classes\org\sebsy\bestioles\cycle\Soigneur.class]
+└─────┘
+
+
+Action:
+
+Relying upon circular references is discouraged and they are prohibited by default. Update your application to remove the dependency cycle between beans. As a last resort, it may be possible to break the cycle automatically by setting spring.main.allow-circular-references to true.
+```
+
+Le lancement confirme ma prédiction. Le contexte Spring échoue, même si Maven termine avec
+`BUILD SUCCESS` : le goal `spring-boot:run` s'est exécuté, mais l'application n'a pas démarré.
 
 
 
- JE PEUX ARRETER LES NOTES.........
+
+ JE PEUX ARRETER LES NOTES......... 
+
+ repris et rangé par copilot

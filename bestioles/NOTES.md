@@ -172,3 +172,212 @@ Ce qui n'a pas marché pour moi, et ce que j'ai fait :
 6. **Version de Spring Boot.** L'énoncé demande 4.1.2, mon projet est en 4.1.3. Je garde 4.1.3 (voir l'en-tête).
 
 -- Notes repris et corrigé par copilot pour une meilleure relecture ;-)
+
+## TP 03 — Configuration typée
+
+### Socle
+
+#### Étape 1 — Dépendance de validation
+
+J'ajoute une dépendance, `spring-boot-starter-validation`, sans scope explicite : son scope est
+donc `compile`. Le projet passe de cinq à six dépendances directes.
+
+#### Étapes 2 à 4 — Propriétés du refuge
+
+J'ai configuré `bestioles.refuge` dans `application.yaml` et créé `RefugeProperties`, un record
+validé par Spring. `AffichageRefuge` affiche ses valeurs au démarrage.
+
+**Prédiction :** je pense que le démarrage affichera `>>> Refuge des Bestioles : 30 places`.
+
+Résultat obtenu :
+
+```text
+>>> Refuge des Bestioles : 30 places
+```
+
+#### Étape 5 — Capacité invalide
+
+**Prédiction :** avec `capacite-max: 0`, je pense que la validation refusera le démarrage, car la
+capacité doit être au moins égale à 1. La position indiquée devrait désigner la valeur `0` dans
+`application.yaml`.
+
+Résultat obtenu :
+
+```text
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Binding to target org.sebsy.bestioles.config.RefugeProperties failed:
+
+    Property: bestioles.refuge.capaciteMax
+    Value: "0"
+    Origin: class path resource [application.yaml] - 8:19
+    Reason: doit être supérieur ou égal à 1
+
+
+Action:
+
+Update your application's configuration
+```
+
+La position `8:19` correspond à la valeur `0` de `capacite-max` dans mon `application.yaml`.
+
+#### Étape 6 — Valeur non numérique
+
+**Prédiction :** avec `capacite-max: trente`, je pense que la conversion en entier échouera avant
+la validation. Je comparerai la propriété signalée à celle du point 5.
+
+Résultat obtenu :
+
+```text
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Failed to bind properties under 'bestioles.refuge.capacite-max' to int:
+
+    Property: bestioles.refuge.capacite-max
+    Value: "trente"
+    Origin: class path resource [application.yaml] - 8:19
+    Reason: failed to convert java.lang.String to @jakarta.validation.constraints.Min @jakarta.validation.constraints.Max int (caused by java.lang.NumberFormatException: For input string: "trente")
+
+
+Action:
+
+Update your application's configuration
+```
+
+Au point 5, `Property` affiche le nom du composant Java `capaciteMax` et l'erreur est la
+validation de la borne minimale. Ici, `Property` reprend la clé YAML `capacite-max` et l'échec
+est une conversion du texte `trente` en entier.
+
+#### Étape 7 — Profil `dev`
+
+Le bloc `management` est déplacé dans `application-dev.yaml`, pour que l'endpoint Actuator
+`beans` ne soit exposé que dans le profil de développement.
+
+#### Étapes 12 et 13 — Priorité des sources
+
+**Prédictions écrites avant les lancements :**
+
+| # | Lancement | Prédiction | Obtenu |
+| - | --------- | ---------- | ------ |
+| 1 | Jar, profil par défaut | `>>> Refuge des Bestioles : 30 places` | `>>> Refuge des Bestioles : 30 places` |
+| 2 | Jar, profil `dev` | `>>> Refuge (dev) : 5 places` | `>>> Refuge (dev) : 5 places` |
+| 3 | `dev` et variable `BESTIOLES_REFUGE_CAPACITEMAX=12` | `>>> Refuge (dev) : 12 places` | `>>> Refuge (dev) : 12 places` |
+| 4 | `dev` et argument `--bestioles.refuge.capacite-max=7` | `>>> Refuge (dev) : 7 places` | `>>> Refuge (dev) : 7 places` |
+| 5 | `dev`, variable à 12 et argument à 7 | `>>> Refuge (dev) : 7 places` | `>>> Refuge (dev) : 7 places` |
+
+**Prédiction sur l'ordre :** je pense que, pour une même propriété, l'argument de ligne de
+commande l'emportera sur la variable d'environnement, qui l'emportera sur le fichier du profil,
+puis sur le fichier de configuration commun.
+
+Les cinq valeurs obtenues confirment cette prédiction : argument de ligne de commande,
+variable d'environnement, fichier `application-dev.yaml`, puis fichier `application.yaml`.
+
+### Approfondissement
+
+Résultats des points 8 à 11 et 15 à consigner après leur réalisation.
+
+#### Étape 8 — Notifier console en `dev`
+
+**Prédiction :** je pense qu'en `dev`, `adoptionService` dépendra de `emailNotifier` et `clock`,
+`rappelService` de `smsNotifier`, et `alerteService` de `emailNotifier`, `smsNotifier` et
+`consoleNotifier`.
+
+Les dépendances retournées par `BeansEndpoint` pendant le contexte `dev` sont :
+
+```text
+adoptionService : emailNotifier, clock
+rappelService : smsNotifier
+alerteService : emailNotifier, smsNotifier, consoleNotifier
+```
+
+#### Étape 9 — Aucun e-mail en `dev`
+
+**Prédiction :** je pense que `emailNotifier` sera absent en `dev`. `adoptionService` utilisera
+`consoleNotifier` comme notifier par défaut, `rappelService` conservera `smsNotifier`, et
+`alerteService` recevra `smsNotifier` et `consoleNotifier`. Sans profil actif, l'e-mail restera
+disponible et prioritaire.
+
+Le test des contextes confirme les dépendances suivantes :
+
+```text
+dev :
+adoptionService : consoleNotifier, clock
+rappelService : smsNotifier
+alerteService : consoleNotifier, smsNotifier
+
+profil par défaut :
+adoptionService : emailNotifier, clock
+rappelService : smsNotifier
+alerteService : emailNotifier, smsNotifier
+```
+
+#### Étape 10 — Adresse de contact dans l'e-mail
+
+**Prédiction :** je pense que `emailNotifier` dépendra du bean de propriétés
+`bestioles.refuge-org.sebsy.bestioles.config.RefugeProperties`.
+
+Le contexte confirme que `emailNotifier` dépend de
+`bestioles.refuge-org.sebsy.bestioles.config.RefugeProperties`.
+
+#### Étape 11 — Profil `prod`
+
+**Prédiction :** sans `BESTIOLES_CONTACT_EMAIL`, je pense que le démarrage échouera faute de
+valeur pour `bestioles.refuge.email-contact`. Avec la variable définie, je pense que la ligne
+affichera les propriétés communes et que `/actuator/beans` répondra 404.
+
+Le test du contexte `prod`, avec `BESTIOLES_CONTACT_EMAIL=accueil@refuge-bestioles.fr`, démarre et
+lit cette adresse. `application-prod.yaml` ne déclare pas d'exposition Actuator supplémentaire.
+La ligne obtenue est :
+
+```text
+>>> Refuge des Bestioles : 30 places
+```
+
+Sans variable, le bloc d'échec est :
+
+```text
+APPLICATION FAILED TO START
+***************************
+
+Description:
+
+Binding to target org.sebsy.bestioles.config.RefugeProperties failed:
+
+    Property: bestioles.refuge.emailContact
+    Value: "${BESTIOLES_CONTACT_EMAIL}"
+    Origin: class path resource [application-prod.yaml] - 3:20
+    Reason: doit être une adresse électronique syntaxiquement correcte
+
+
+Action:
+
+Update your application's configuration
+```
+
+La propriété pointe vers le champ `emailContact`; la variable manquante laisse le placeholder
+littéral, qui échoue à la validation `@Email`. Le test HTTP confirme aussi que `/actuator/beans`
+répond 404 en `prod`.
+
+#### Étape 15 — Profil activé par variable
+
+**Prédiction :** avec `SPRING_PROFILES_ACTIVE=dev` et sans argument de profil, je pense que la
+ligne sera `>>> Refuge (dev) : 5 places`. Le contexte `dev` avec profil activé par les tests affiche
+bien, avec cette variable d'environnement :
+
+```text
+>>> Refuge (dev) : 5 places
+```
+
+Ce lancement ajoute que la variable d'environnement peut activer le profil `dev`, en plus de
+l'argument de ligne de commande.
+
+#### Étape 14 — Vérification de l'absence de base de données
+
+`git grep -n datasource` ne trouve pas de configuration de base de données ; son seul résultat
+est une mention historique dans ces notes. Une recherche limitée à `src` ne doit rien retourner.
