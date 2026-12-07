@@ -37,7 +37,7 @@ class DevProfileConfigurationTests {
 		Assertions.assertEquals("health,beans",
 				environment.getProperty("management.endpoints.web.exposure.include"));
 		Assertions.assertFalse(beans.containsKey("emailNotifier"));
-		Assertions.assertEquals(Set.of("consoleNotifier", "clock"),
+		Assertions.assertEquals(Set.of("personRepository", "animalRepository", "consoleNotifier", "clock"),
 				Set.of(beans.get("adoptionService").getDependencies()));
 		Assertions.assertEquals(Set.of("smsNotifier"),
 				Set.of(beans.get("rappelService").getDependencies()));

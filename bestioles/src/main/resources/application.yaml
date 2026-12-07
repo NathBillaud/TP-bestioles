@@ -1,6 +1,12 @@
 spring:
   application:
     name: bestioles
+  data:
+    rest:
+      base-path: /api
+      default-page-size: 5
+      max-page-size: 50
+      return-body-on-create: true
   jpa:
     hibernate:
       ddl-auto: validate

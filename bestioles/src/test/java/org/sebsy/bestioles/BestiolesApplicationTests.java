@@ -24,7 +24,7 @@ class BestiolesApplicationTests {
 	void defaultProfileUsesEmailAndSmsNotifiers() {
 		Map<String, BeansEndpoint.BeanDescriptor> beans = beans();
 
-		Assertions.assertEquals(Set.of("emailNotifier", "clock"),
+		Assertions.assertEquals(Set.of("personRepository", "animalRepository", "emailNotifier", "clock"),
 				Set.of(beans.get("adoptionService").getDependencies()));
 		Assertions.assertEquals(Set.of("smsNotifier"),
 				Set.of(beans.get("rappelService").getDependencies()));

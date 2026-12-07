@@ -9,6 +9,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import java.time.LocalDate;
+
 
 @Entity
 public class Animal {
@@ -28,14 +30,21 @@ public class Animal {
 	@JoinColumn(name = "species_id")
 	private Species species;
 
+	private LocalDate vaccine;
+
+	public LocalDate getVaccine() {
+    return vaccine;
+	}
+
 	protected Animal() {
 	}
 
-	public Animal(String name, Sex sex, String color, Species species) {
+	public Animal(String name, Sex sex, String color, Species species, LocalDate vaccine) {
 		this.name = name;
 		this.sex = sex;
 		this.color = color;
 		this.species = species;
+		this.vaccine = vaccine;
 	}
 
 	public Integer getId() {

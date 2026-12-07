@@ -243,6 +243,130 @@ Mes prédictions des étapes 7, 10 et 11 sont aussi dans `NOTES-TP6.md`.
 - Liste déroulante des espèces : `List`, il n'y en a que 3.
 
 
-TP7 nouveau sans redaction
+---
 
-1.
+## TP 07 — Transactions, fragment & migrations
+
+### Socle
+
+**Étapes 1 et 2 — relevés** (collés tels quels)
+
+1.+---------+-----------+-----------+
+| animaux | personnes | adoptions |
++---------+-----------+-----------+
+|       7 |         4 |         7 |
++---------+-----------+-----------+
++---------+-------------+------------+---------+
+| version | description | checksum   | success |
++---------+-------------+------------+---------+
+| 1       | schema      | -266882485 |       1 |
+| 2       | donnees     | 1985602614 |       1 |
++---------+-------------+------------+---------+
+PS D:\workspace\TP JAVA\bestioles> 
+
+ adoptions; select version, description, checksum, success from flyway_schema_history"
++---------+-----------+-----------+
+| animaux | personnes | adoptions |
++---------+-----------+-----------+
+|       7 |         4 |         7 |
++---------+-----------+-----------+
++---------+-------------+------------+---------+
+| version | description | checksum   | success |
++---------+-------------+------------+---------+
+| 1       | schema      | -266882485 |       1 |
+| 2       | donnees     | 1985602614 |       1 |
+| 3       | vaccination | -178203648 |       1 |
++---------+-------------+------------+---------+
+PS D:\workspace\TP JAVA\bestioles> 
+
+ERREUR 
+1 sans transaction, la suppression échoue
+2 exception vérifiée ne provoque pas de rollback
+3 exception non vérifiée provoque un rollback
+
+les compteurs ne bougent pas (7 / 4 / 7), `flyway_schema_history` gagne la ligne 3 `vaccination`, succès 1.
+
+Flyway refuse le démarrage, le checksum de `V1` ne correspond plus à celui enregistré.
+`Validate failed: Migrations have failed validation` / `Migration checksum mismatch for migration version 1` ; prédiction confirmée, `V1` remis à l'identique.
+
+ `Successfully applied 3 migrations … now at version v3`, `flyway_schema_history` compte 3 lignes avec succès 1.
+
+
+| # | Opération | Prédiction : count après | Obtenu : count après, et message |
+| - | --------- | ------------------------ | -------------------------------- |
+| 1 | `deleteBy…("ROLE_ADMIN")` sans transaction | 3, `TransactionRequiredException` | 3, « No EntityManager with actual transaction available for current thread - cannot reliably process 'remove' call » |
+| 2 | `retirerEmployePuisEchouer()` | 2, « contrôle échoué » (checked : commit) | 2, « contrôle échoué » |
+| 3 | `retirerUserPuisPlanter()` | 2, « contrôle échoué » (runtime : rollback) | 2, « contrôle échoué » |
+| 4 | `nettoyer()` | 2, `TransactionRequiredException` (auto-invocation) | 2, même message que la ligne 1 |
+
+8 les 4 comptes sont conformes à la prédiction ; les lignes 1 et 4 échouent avec le message de l'EntityManager, que je n'avais pas anticipé textuellement.
+
+9. Lignes fausses : j'attendais la classe `TransactionRequiredException` aux lignes 1 et 4, mais Spring lève son propre message (`No EntityManager with actual transaction…`) ; la règle était juste, une écriture hors transaction échoue. Ligne 4 : `@Transactional` sur `retirerAdmin()` est ignoré quand `nettoyer()` l'appelle via `this`, car l'appel ne passe pas par le proxy. Deux corrections : (a) mettre `@Transactional` sur `nettoyer()`, (b) déplacer `retirerAdmin()` dans un autre bean. Je choisis (a) : une annotation, sans nouveau bean. Run sur base neuve après correction :
+```
+=== count après nettoyer() : 1
+```
+
+10 — prédiction : run 1 (sans `@Modifying`) : erreur de Spring Data, 0 ligne modifiée, sur le runner comme sur la méthode transactionnelle. Run 2 (avec `@Modifying`) : le runner lève `TransactionRequiredException`, la méthode transactionnelle rend 2 (Nala, Tigrou).
+
+Run 1 (sans `@Modifying`) : prédiction confirmée, Spring Data refuse une requête `update` exécutée comme `select`.
+>>> Query executed via 'getResultList()' or 'getSingleResult()' must be a 'select' query [update Animal a set a.color = :nouvelle where a.color = :ancienne]
+>>> Query executed via 'getResultList()' or 'getSingleResult()' must be a 'select' query [update Animal a set a.color = :nouvelle where a.color = :ancienne]
+
+Run 2 (avec `@Modifying`) : prédiction confirmée, le runner sans transaction lève `TransactionRequiredException`, et `rayerTigres()` modifie les 2 tigrés.
+>>> No active transaction for update or delete query
+=== rayerTigres() : 2
+
+11. `clearAutomatically = true` vide le contexte de persistance après l'`update` : sans cela, les entités déjà chargées garderaient l'ancienne couleur (« Tigré ») alors que la base a changé, et une relecture dans la même transaction donnerait une donnée périmée.
+
+12–15. `adopter(Integer, Integer)` lit la personne et l'animal par leurs repositories, ajoute l'animal sans `save`, puis notifie le `login` ; `AdoptionServiceTest` (Mockito, sans Spring) passe ; le fragment `PersonRepositoryCustom` porte l'`update` JPQL ; `RefugeService` délègue au fragment.
+
+**Prédiction étape 16** (base neuve, profil `adoption`) : `desactiverSansAnimal()` rend 1 (Henri, seule personne active sans animal) ; `adopter(1, 3)` émet 4 requêtes SQL (select person, select animal, select de la collection `person_animals`, insert dans `person_animals`) ; actifs après désactivation : Lea, Karim, Sofia ; propriétaire de Caramel (animal 3) : Henri.
+
+Résultat étape 16 : prédiction juste sur les 4 points, et `is empty` devient bien un `not exists`.
+```
+>>> desactiverSansAnimal() : 1
+>>> actif : Lea
+>>> actif : Karim
+>>> actif : Sofia
+>>> propriétaire de Caramel : Henri
+```
+SQL de `adopter(1, 3)`, dans l'ordre (4 requêtes dans la transaction, comme prédit ; les 2 `select` suivants, sur `animal` puis sur `person`, viennent du runner pour l'affichage) :
+```
+select p1_0.id,p1_0.active,p1_0.age,p1_0.firstname,p1_0.lastname,p1_0.login,p1_0.mdp from person p1_0 where p1_0.id=?
+select a1_0.id,a1_0.color,a1_0.name,a1_0.sex,a1_0.species_id,a1_0.vaccine from animal a1_0 where a1_0.id=?
+select a1_0.person_id,a1_1.id,a1_1.color,a1_1.name,a1_1.sex,a1_1.species_id,a1_1.vaccine from person_animals a1_0 join animal a1_1 on a1_1.id=a1_0.animals_id where a1_0.person_id=?
+[e-mail de contact@refuge-bestioles.fr] hlamarque <- Adoption de Caramel confirmée le 07/12/2026
+insert into person_animals (person_id,animals_id) values (?,?)
+```
+
+17. Le mail part avant l'`insert` : l'insert n'est envoyé qu'au flush du commit. Si le commit échoue, la personne a déjà reçu « Adoption confirmée » pour une adoption annulée ; l'envoi devrait se faire après commit (par exemple avec `@TransactionalEventListener`).
+
+18. Prédiction écrite après coup (oubli) : sans `@Transactional` sur `RefugeService`, le fragment n'ouvre pas de transaction, donc l'`update` échoue. Sortie (`@Transactional` restauré ensuite) :
+```
+org.springframework.dao.InvalidDataAccessApiUsageException: No active transaction for update or delete query
+Caused by: jakarta.persistence.TransactionRequiredException: No active transaction for update or delete query
+```
+La transaction vient donc de l'appelant (`RefugeService`), pas du fragment.
+
+
+
+## TP 08 — Spring Data REST
+
+**Étape 2** : prédiction juste, tout est exposé sans préfixe ; `mdp` et `login` ne devraient pas sortir de `/persons/3`.
+
+**Étape 5** : 500 sur `findBySpeciesCommonName` (même chemin pour la liste et le `Slice`), `compterParEspece` et `findByActiveTrue` (pas des entités) : retirées de l'API ; `recolorer` et `deleteByLabel` modifient les données : retirées aussi.
+
+**Étape 6** : `@JsonIgnore` sur `mdp` ; à part cela, seuls les liens ont changé (ils passent sous `/api`).
+
+### Ce qui fuit encore
+
+| Ce qui fuit ou manque | Requête | Statut et extrait |
+| --------------------- | ------- | ----------------- |
+| `login` visible (cours) | `curl localhost:8081/api/persons/3` | 200, `"login" : "kbenali"` |
+| Écriture ouverte à tous : n'importe qui change âge, `active` et `login` | `curl -X PATCH -H "Content-Type: application/json" -d '{"age":99,"active":false,"login":"pirate"}' localhost:8081/api/persons/1` | 200, `"age" : 99, "login" : "pirate", "active" : false` |
+| Aucune règle métier : un nom vide est accepté | `curl -X POST -H "Content-Type: application/json" -d '{"name":"","sex":"F","species":"/api/species/1"}' localhost:8081/api/animaux` | 201, `"name" : ""` |
+| Adoption sans `AdoptionService` : aucun mail, aucune règle | `curl -X PUT -H "Content-Type: text/uri-list" -d "http://localhost:8081/api/animaux/3" localhost:8081/api/persons/3/animals` | 204, aucune ligne `EmailNotifier` dans le journal |
+| L'API se décrit (noms de champs Java) | `curl localhost:8081/api/profile/persons` | 200, `"name" : "firstname"`, `"login"` |
+| Les rôles internes sont publics | `curl localhost:8081/api/roles` | 200, `"label" : "ROLE_ADMIN"` |
+| Les erreurs citent les classes Java | `curl -X POST -H "Content-Type: application/json" -d '{"name":"F","sex":"X","species":"/api/species/1"}' localhost:8081/api/animaux` | 400, `Cannot deserialize value of type org.sebsy.bestioles.model.Sex from String "X"` |
+| Erreurs sans cause exploitable | `curl -X DELETE localhost:8081/api/species/1` | 409, `"message" : "Could not commit changes!"` |
