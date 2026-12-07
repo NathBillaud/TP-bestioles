@@ -72,4 +72,11 @@ public class Animal {
 		return "Animal[" + id + ", " + name + "]";
 	}
 
+	public void modifier(String name, Sex sex, String color, Species species) {
+    this.name = name;
+    this.sex = sex;
+    this.color = color;
+    this.species = species;
+}
+
 }

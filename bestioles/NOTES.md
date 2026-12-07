@@ -370,3 +370,10 @@ La transaction vient donc de l'appelant (`RefugeService`), pas du fragment.
 | Les rôles internes sont publics | `curl localhost:8081/api/roles` | 200, `"label" : "ROLE_ADMIN"` |
 | Les erreurs citent les classes Java | `curl -X POST -H "Content-Type: application/json" -d '{"name":"F","sex":"X","species":"/api/species/1"}' localhost:8081/api/animaux` | 400, `Cannot deserialize value of type org.sebsy.bestioles.model.Sex from String "X"` |
 | Erreurs sans cause exploitable | `curl -X DELETE localhost:8081/api/species/1` | 409, `"message" : "Could not commit changes!"` |
+
+## TP 09
+
+- Étape 4 : je pense que l’application démarre et que le contrôleur répond pour les animaux ; Data REST pourrait encore répondre pour les personnes. Le PATCH devrait modifier le login de Karim.
+- Étape 5 : je pense que seul AnimalRepository reste exposé, car il porte @RepositoryRestResource.
+- Étape 6 : après retrait de Data REST, je prévois 404 pour /api et /api/profile ; @NotBlank dans AnimalForm impose un nom.
+- Étape 7 : je prévois 200 pour GET, 201 pour POST, 204 pour DELETE et 404 si l’animal n’existe pas.
