@@ -8,6 +8,7 @@ import org.sebsy.bestioles.model.Sex;
 import org.sebsy.bestioles.model.Species;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -40,5 +41,16 @@ public interface AnimalRepository extends JpaRepository<Animal, Integer> {
 
 	@Query("select count(p) > 0 from Person p where :animal member of p.animals")
 	boolean hasOwner(@Param("animal") Animal animal);
+
+	@Query("""
+			select new org.sebsy.bestioles.repository.ParEspece(s.commonName, count(a))
+			from Animal a join a.species s
+			group by s.commonName
+			order by count(a) desc, s.commonName
+			""")
+	List<ParEspece> compterParEspece();
+
+	@EntityGraph(attributePaths = "species")
+	List<Animal> findBySex(Sex sex);
 
 }

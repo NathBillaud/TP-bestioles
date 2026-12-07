@@ -1,0 +1,14 @@
+{
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Spring Boot-BestiolesApplication<bestioles>",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "mainClass": "org.sebsy.bestioles.BestiolesApplication",
+            "projectName": "bestioles",
+            "args": "",
+            "envFile": "${workspaceFolder}/.env"
+        }
+    ]
+}

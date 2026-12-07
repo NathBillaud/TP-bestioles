@@ -18,7 +18,7 @@ public interface PersonRepository extends JpaRepository<Person, Integer> {
 
 	Page<Person> findByAgeLessThan(int age, Pageable pageable);
 
-	List<Person> findByActiveTrue();
+	List<NomComplet> findByActiveTrue();
 
 	@Query("select p from Person p where p.age between :min and :max order by p.age")
 	List<Person> findByAgeBetweenOrdered(@Param("min") int min, @Param("max") int max);

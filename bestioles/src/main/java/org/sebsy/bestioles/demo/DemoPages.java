@@ -2,6 +2,7 @@ package org.sebsy.bestioles.demo;
 
 import org.sebsy.bestioles.model.Animal;
 import org.sebsy.bestioles.model.Person;
+import org.sebsy.bestioles.model.Sex;
 import org.sebsy.bestioles.repository.AnimalRepository;
 import org.sebsy.bestioles.repository.PersonRepository;
 import org.springframework.boot.ApplicationArguments;
@@ -42,6 +43,28 @@ public class DemoPages implements ApplicationRunner {
 		etape(4, "findBySpeciesCommonName(Chat), page 0, 2 par page -> Slice");
 		Slice<Animal> chats = animalRepository.findBySpeciesCommonName("Chat", PageRequest.of(0, 2));
 		System.out.println("    résultat : " + chats.getContent() + ", hasNext : " + chats.hasNext());
+
+		etape(7, "findByActiveTrue(), projection NomComplet");
+		personRepository.findByActiveTrue()
+				.forEach(p -> System.out.println("    " + p.getFirstname() + " " + p.getLastname()));
+
+		etape(8, "compterParEspece(), record ParEspece");
+		animalRepository.compterParEspece().forEach(e -> System.out.println("    " + e));
+
+		etape(10, "findBySpeciesCommonName(Lapin), List, nom et espèce de chaque lapin");
+		for (Animal lapin : animalRepository.findBySpeciesCommonName("Lapin")) {
+			System.out.print("    " + lapin.getName() + " · ");
+			try {
+				System.out.println(lapin.getSpecies().getCommonName());
+			} catch (RuntimeException e) {
+				System.out.println("exception : " + e.getClass().getName() + " : " + e.getMessage());
+			}
+		}
+
+		etape(11, "findBySex(M) avec @EntityGraph(species), nom et espèce");
+		for (Animal male : animalRepository.findBySex(Sex.M)) {
+			System.out.println("    " + male.getName() + " · " + male.getSpecies().getCommonName());
+		}
 	}
 
 	private static void etape(int numero, String appel) {
